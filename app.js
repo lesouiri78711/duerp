@@ -52,6 +52,7 @@ function render(){
   const d = dossier();
   topbar.innerHTML = d ? barreDossier(d) : barreAccueil();
   app.innerHTML = d ? vueDossier(d) : vueAccueil();
+  hydrateMedia();
   if(state.modal) renderModal(); else modalEl.className='modal hidden', modalEl.innerHTML='';
   window.scrollTo(0,0);
 }
@@ -148,7 +149,7 @@ function vueUnites(d){
           '<label class="field"><span>Pilote</span><input data-unit="'+u.id+'" data-rid="'+r.id+'" data-rkey="resp" value="'+esc(r.resp)+'" placeholder="Nom"></label>'+
           '<label class="field"><span>Délai</span><input type="date" data-unit="'+u.id+'" data-rid="'+r.id+'" data-rkey="delai" value="'+esc(r.delai)+'"></label>'+
           '<label class="field"><span>Coût estimé</span><input data-unit="'+u.id+'" data-rid="'+r.id+'" data-rkey="cout" value="'+esc(r.cout)+'" placeholder="€ ou h interne"></label>'+
-        '</div></article>';
+        '</div>'+mediaBlock(u,r)+'</article>';
     }).join('');
     return '<section class="unit"><header class="unithead">'+
       '<input class="uname" data-unit="'+u.id+'" data-ukey="nom" value="'+esc(u.nom)+'" aria-label="Nom de l\'unité">'+
@@ -189,7 +190,7 @@ function docHTML(d){
       return '<tr><td class="c">'+(i+1)+'</td><td>'+esc(r.fam)+'</td><td>'+esc(r.sit)+'</td><td class="c">'+r.g+'</td><td class="c">'+r.f+'</td><td class="c b">'+c+'</td><td>'+esc(r.exist)+'</td><td>'+esc(r.act)+'</td><td>'+esc(r.resp)+'</td><td class="c">'+frDate(r.delai)+'</td><td class="c">'+esc(r.statut)+'</td></tr>';
     }).join('');
     return '<h3>'+esc(u.nom)+'</h3><p class="usub">'+esc(u.desc||'')+(u.effectif?' — effectif : '+esc(u.effectif):'')+'</p>'+
-      '<table class="doc-table"><thead><tr><th>N°</th><th>Danger</th><th>Situation d\'exposition</th><th>G</th><th>F</th><th>C</th><th>Prévention existante</th><th>Action à mener</th><th>Pilote</th><th>Délai</th><th>Statut</th></tr></thead><tbody>'+(lignes||'<tr><td colspan="11">Aucun risque identifié pour cette unité.</td></tr>')+'</tbody></table>';
+      '<table class="doc-table"><thead><tr><th>N°</th><th>Danger</th><th>Situation d\'exposition</th><th>G</th><th>F</th><th>C</th><th>Prévention existante</th><th>Action à mener</th><th>Pilote</th><th>Délai</th><th>Statut</th></tr></thead><tbody>'+(lignes||'<tr><td colspan="11">Aucun risque identifié pour cette unité.</td></tr>')+'</tbody></table>'+mediaGallery(u);
   }).join('');
   const plan = rs.filter(x=>x.r.act).sort((a,b)=>b.c-a.c).map((x,i)=>{
     const n=niv(x.c);
@@ -323,7 +324,15 @@ document.addEventListener('click', function(e){
     closeModal(); save(); render();
     return;
   }
-  if(act==='print'){ docEl.innerHTML=docHTML(d); document.body.classList.add('printing'); setTimeout(function(){ window.print(); }, 60); return; }
+  if(act==='add-media'){ pickMedia(el.dataset.kind, el.dataset.uid, el.dataset.rid); return; }
+  if(act==='view-media'){ openViewer(el.dataset.mid); return; }
+  if(act==='del-media'){
+    const mid=el.dataset.mid;
+    d.units.forEach(function(u){ u.risques.forEach(function(r){ r.media=(r.media||[]).filter(function(m){ return m.id!==mid; }); }); });
+    mediaRemove(mid).then(function(){ save(); render(); });
+    return;
+  }
+  if(act==='print'){ docEl.innerHTML=docHTML(d); hydrateDocMedia(d); document.body.classList.add('printing'); setTimeout(function(){ window.print(); }, 600); return; }
   if(act==='save-version'){
     const note = prompt('Objet de la mise à jour ?', 'Mise à jour annuelle');
     if(note===null) return;
@@ -410,3 +419,162 @@ function init(){
   if('serviceWorker' in navigator){ navigator.serviceWorker.register('sw.js').catch(function(){}); }
 }
 document.addEventListener('DOMContentLoaded', init);
+
+
+/* ---------- photos et vidéos ---------- */
+const MEDIA_DB='duerp_media', MEDIA_STORE='blobs';
+let mediaDB=null; const mediaURLs={};
+
+function openMedia(){
+  if(mediaDB) return Promise.resolve(mediaDB);
+  if(!('indexedDB' in window)) return Promise.resolve(null);
+  return new Promise(function(res){
+    const req=indexedDB.open(MEDIA_DB,1);
+    req.onupgradeneeded=function(){ const db=req.result; if(!db.objectStoreNames.contains(MEDIA_STORE)) db.createObjectStore(MEDIA_STORE); };
+    req.onsuccess=function(){ mediaDB=req.result; res(mediaDB); };
+    req.onerror=function(){ res(null); };
+  });
+}
+function mediaPut(id,blob){
+  return openMedia().then(function(db){
+    if(!db) return false;
+    return new Promise(function(res){
+      const tx=db.transaction(MEDIA_STORE,'readwrite');
+      tx.objectStore(MEDIA_STORE).put(blob,id);
+      tx.oncomplete=function(){ res(true); };
+      tx.onerror=function(){ res(false); };
+    });
+  });
+}
+function mediaGet(id){
+  return openMedia().then(function(db){
+    if(!db) return null;
+    return new Promise(function(res){
+      const tx=db.transaction(MEDIA_STORE,'readonly');
+      const rq=tx.objectStore(MEDIA_STORE).get(id);
+      rq.onsuccess=function(){ res(rq.result||null); };
+      rq.onerror=function(){ res(null); };
+    });
+  });
+}
+function mediaRemove(id){
+  if(mediaURLs[id]){ try{ URL.revokeObjectURL(mediaURLs[id]); }catch(e){} delete mediaURLs[id]; }
+  return openMedia().then(function(db){
+    if(!db) return false;
+    return new Promise(function(res){
+      const tx=db.transaction(MEDIA_STORE,'readwrite');
+      tx.objectStore(MEDIA_STORE).delete(id);
+      tx.oncomplete=function(){ res(true); };
+      tx.onerror=function(){ res(false); };
+    });
+  });
+}
+function mediaURL(m){ return mediaURLs[m.id] || ''; }
+
+function mediaBlock(u,r){
+  const list=r.media||[];
+  let h='<div class="media-block"><div class="media-head"><span class="media-title">Photos et vidéos</span>'+
+    '<button class="btn tiny" data-act="add-media" data-kind="image" data-uid="'+u.id+'" data-rid="'+r.id+'">Photo</button>'+
+    '<button class="btn tiny" data-act="add-media" data-kind="video" data-uid="'+u.id+'" data-rid="'+r.id+'">Vidéo</button></div>'+
+    '<div class="thumbs" data-media-for="'+r.id+'">';
+  if(list.length){ list.forEach(function(m){ h+=thumbShell(m); }); }
+  else { h+='<p class="hint tiny">Aucun élément. Photographiez la situation ou filmez le poste pour appuyer l\'évaluation.</p>'; }
+  return h+'</div></div>';
+}
+function thumbShell(m){
+  return '<figure class="thumb" data-thumb="'+m.id+'">'+
+    '<button class="thumb-open" data-act="view-media" data-mid="'+m.id+'" aria-label="Ouvrir">'+
+    (m.kind==='video' ? '<span class="play">▶</span>' : '<img alt="" data-img="'+m.id+'" src="'+(mediaURL(m)||'')+'">')+
+    '</button>'+
+    '<button class="thumb-del" data-act="del-media" data-mid="'+m.id+'" aria-label="Retirer">✕</button>'+
+    '<figcaption>'+esc(m.name||'')+'</figcaption></figure>';
+}
+function hydrateMedia(){
+  const d=dossier(); if(!d) return;
+  hydrateDocMedia(d);
+}
+function hydrateDocMedia(d){
+  if(!d) return;
+  d.units.forEach(function(u){
+    u.risques.forEach(function(r){
+      (r.media||[]).forEach(function(m){
+        if(m.kind==='video') return;
+        const apply=function(url){
+          const imgs=document.querySelectorAll('img[data-img="'+m.id+'"]');
+          Array.prototype.forEach.call(imgs,function(img){ img.src=url; });
+        };
+        if(mediaURLs[m.id]){ apply(mediaURLs[m.id]); return; }
+        mediaGet(m.id).then(function(blob){
+          if(!blob) return;
+          mediaURLs[m.id]=URL.createObjectURL(blob);
+          apply(mediaURLs[m.id]);
+        });
+      });
+    });
+  });
+}
+function mediaGallery(u){
+  const items=[];
+  u.risques.forEach(function(r,i){
+    (r.media||[]).forEach(function(m){ items.push({m:m, n:i+1, fam:r.fam}); });
+  });
+  if(!items.length) return '';
+  let h='<div class="doc-media"><h4>Photos et vidéos</h4><div class="doc-media-grid">';
+  items.forEach(function(it){
+    if(it.m.kind==='video'){
+      h+='<figure class="doc-thumb vid"><div class="vlabel">Vidéo</div><figcaption>Risque '+it.n+' — '+esc(it.fam)+'<br><small>'+esc(it.m.name||'')+' (à visionner dans l\'application)</small></figcaption></figure>';
+    } else {
+      h+='<figure class="doc-thumb"><img alt="" data-img="'+it.m.id+'" src="'+(mediaURL(it.m)||'')+'"><figcaption>Risque '+it.n+' — '+esc(it.fam)+'</figcaption></figure>';
+    }
+  });
+  return h+'</div></div>';
+}
+function pickMedia(kind, uidv, rid){
+  const inp=document.createElement('input');
+  inp.type='file';
+  inp.accept = kind==='video' ? 'video/*' : 'image/*';
+  if(kind!=='video') inp.setAttribute('capture','environment');
+  inp.style.display='none';
+  document.body.appendChild(inp);
+  inp.addEventListener('change',function(){
+    const f=inp.files && inp.files[0];
+    inp.remove();
+    if(!f) return;
+    const d=dossier(); if(!d) return;
+    const u=d.units.find(function(x){ return x.id===uidv; }); if(!u) return;
+    const r=u.risques.find(function(x){ return x.id===rid; }); if(!r) return;
+    const max = kind==='video' ? 60*1024*1024 : 12*1024*1024;
+    if(f.size>max){
+      alert(kind==='video' ? 'Vidéo trop lourde : 60 Mo maximum. Filmez une séquence courte, quinze à trente secondes suffisent.' : 'Photo trop lourde : 12 Mo maximum.');
+      return;
+    }
+    const id='m'+uid();
+    mediaPut(id,f).then(function(ok){
+      if(!ok){ alert('Le stockage local est indisponible dans ce navigateur : l\'élément ne peut pas être conservé sur cet appareil.'); return; }
+      mediaURLs[id]=URL.createObjectURL(f);
+      r.media=r.media||[];
+      r.media.push({id:id, kind:kind, name:f.name||(kind==='video'?'Vidéo':'Photo'), type:f.type||''});
+      save(); render();
+    });
+  });
+  inp.click();
+}
+function openViewer(mid){
+  const d=dossier(); if(!d) return;
+  let found=null;
+  d.units.forEach(function(u){ u.risques.forEach(function(r){ (r.media||[]).forEach(function(m){ if(m.id===mid) found=m; }); }); });
+  if(!found) return;
+  const v=document.createElement('div');
+  v.className='viewer';
+  v.innerHTML='<button class="viewer-close" aria-label="Fermer">✕</button>'+
+    (found.kind==='video' ? '<video controls autoplay playsinline src="'+(mediaURL(found)||'')+'"></video>' : '<img alt="" src="'+(mediaURL(found)||'')+'">');
+  v.addEventListener('click',function(e){ if(e.target===v || e.target.classList.contains('viewer-close')) v.remove(); });
+  document.body.appendChild(v);
+  if(!mediaURL(found)){
+    mediaGet(found.id).then(function(b){
+      if(!b) return;
+      const url=URL.createObjectURL(b); mediaURLs[found.id]=url;
+      const media=v.querySelector('video, img'); if(media) media.src=url;
+    });
+  }
+}
