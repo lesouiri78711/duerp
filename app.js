@@ -143,10 +143,10 @@ function vueUnites(d){
         '<span class="chip '+n.c+'">'+c+' · '+n.l+'</span>'+
         '<button class="iconbtn del" data-act="del-risk" data-uid="'+u.id+'" data-rid="'+r.id+'" aria-label="Supprimer">✕</button></header>'+
         '<label class="field"><span>Situation d\'exposition</span><textarea rows="2" data-unit="'+u.id+'" data-rid="'+r.id+'" data-rkey="sit">'+esc(r.sit)+'</textarea></label>'+
-        '<div class="grid2">'+
+        '<div class="grid4">'+
           '<label class="field"><span>Gravité</span><select data-unit="'+u.id+'" data-rid="'+r.id+'" data-rkey="g">'+[1,2,3,4].map(v=>'<option value="'+v+'" '+(Number(r.g)===v?'selected':'')+'>'+G_LAB[v]+'</option>').join('')+'</select></label>'+
           '<label class="field"><span>Fréquence</span><select data-unit="'+u.id+'" data-rid="'+r.id+'" data-rkey="f">'+[1,2,3,4].map(v=>'<option value="'+v+'" '+(Number(r.f)===v?'selected':'')+'>'+F_LAB[v]+'</option>').join('')+'</select></label>'+
-          '</div><details class="more"><summary>Population, suivi, pilote et coût</summary><div class="grid2"><label class="field"><span>Population exposée</span><input data-unit="'+u.id+'" data-rid="'+r.id+'" data-rkey="pop" value="'+esc(r.pop)+'" placeholder="Tous, mécaniciens…"></label>'+
+          '<label class="field"><span>Population exposée</span><input data-unit="'+u.id+'" data-rid="'+r.id+'" data-rkey="pop" value="'+esc(r.pop)+'" placeholder="Tous, mécaniciens…"></label>'+
           '<label class="field"><span>Statut</span><select data-unit="'+u.id+'" data-rid="'+r.id+'" data-rkey="statut">'+STATUTS.map(s=>'<option '+(r.statut===s?'selected':'')+'>'+s+'</option>').join('')+'</select></label>'+
         '</div>'+
         '<label class="field"><span>Mesures de prévention existantes</span><textarea rows="2" data-unit="'+u.id+'" data-rid="'+r.id+'" data-rkey="exist">'+esc(r.exist)+'</textarea></label>'+
@@ -155,7 +155,7 @@ function vueUnites(d){
           '<label class="field"><span>Pilote</span><input data-unit="'+u.id+'" data-rid="'+r.id+'" data-rkey="resp" value="'+esc(r.resp)+'" placeholder="Nom"></label>'+
           '<label class="field"><span>Délai</span><input type="date" data-unit="'+u.id+'" data-rid="'+r.id+'" data-rkey="delai" value="'+esc(r.delai)+'"></label>'+
           '<label class="field"><span>Coût estimé</span><input data-unit="'+u.id+'" data-rid="'+r.id+'" data-rkey="cout" value="'+esc(r.cout)+'" placeholder="€ ou h interne"></label>'+
-        '</div></details>'+mediaBlock(u,r)+'</article>';
+        '</div>'+mediaBlock(u,r)+'</article>';
     }).join('');
     return '<section class="unit"><header class="unithead">'+
       '<input class="uname" data-unit="'+u.id+'" data-ukey="nom" value="'+esc(u.nom)+'" aria-label="Nom de l\'unité">'+
