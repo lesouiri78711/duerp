@@ -150,3 +150,33 @@ table.grid small{color:var(--muted)}
 }
 
 @media(max-width:760px){.doc.preview{zoom:.52}}
+
+/* ---------- photos et vidéos ---------- */
+.media-block{margin-top:10px;border-top:1px dashed #d8d8d8;padding-top:8px}
+.media-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.media-title{font-size:12px;font-weight:600;color:#4a5568;margin-right:auto}
+.btn.tiny{padding:4px 9px;font-size:12px;border-radius:8px}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.thumbs .hint.tiny{margin:0}
+.thumb{position:relative;width:84px;margin:0;border:1px solid #e2e2e2;border-radius:10px;overflow:hidden;background:#fafafa}
+.thumb-open{display:block;width:100%;height:64px;padding:0;border:0;background:#eceff3;cursor:pointer}
+.thumb-open img{width:100%;height:64px;object-fit:cover;display:block}
+.thumb .play{display:flex;align-items:center;justify-content:center;width:100%;height:64px;font-size:20px;color:#fff;background:#334155}
+.thumb figcaption{font-size:9px;line-height:1.2;padding:3px 4px;color:#556;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.thumb-del{position:absolute;top:2px;right:2px;width:18px;height:18px;border:0;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:10px;line-height:1;cursor:pointer}
+.viewer{position:fixed;inset:0;z-index:9999;background:rgba(8,12,20,.92);display:flex;align-items:center;justify-content:center;padding:16px}
+.viewer img,.viewer video{max-width:100%;max-height:88vh;border-radius:10px;background:#000}
+.viewer-close{position:absolute;top:14px;right:14px;width:38px;height:38px;border:0;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;font-size:16px;cursor:pointer}
+.doc-media{margin-top:10px}
+.doc-media h4{font-size:12px;margin:0 0 6px;color:#444}
+.doc-media-grid{display:flex;gap:8px;flex-wrap:wrap}
+.doc-thumb{width:120px;margin:0;font-size:9px;color:#444}
+.doc-thumb img{width:120px;height:86px;object-fit:cover;border:1px solid #ddd;border-radius:6px;display:block}
+.doc-thumb.vid{width:120px}
+.doc-thumb .vlabel{width:120px;height:86px;display:flex;align-items:center;justify-content:center;background:#eef2f7;border:1px solid #ddd;border-radius:6px;font-size:10px;color:#334155;font-weight:600}
+.doc-thumb figcaption{margin-top:3px;line-height:1.2}
+@media print{
+  .media-block,.thumbs,.btn.tiny,.thumb-del{display:none !important}
+  .doc-media{page-break-inside:avoid}
+  .doc-thumb img,.doc-thumb .vlabel{width:34mm;height:25mm}
+}
