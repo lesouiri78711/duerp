@@ -1,0 +1,42 @@
+DUERP — document unique d'évaluation des risques professionnels
+Version 2.0
+
+CE QUE CONTIENT L'APPLICATION
+- 22 secteurs d'activité : garage, boulangerie, restauration, commerce, BTP,
+  logistique, industrie, bureau, nettoyage, coiffure, hôtellerie, santé et EHPAD,
+  crèche, pharmacie, boucherie, menuiserie, second œuvre (plomberie-électricité),
+  agriculture, transport de voyageurs, grande distribution, imprimerie, sécurité privée.
+- Environ 300 risques préremplis, avec situation d'exposition, gravité, fréquence,
+  mesures existantes et action à mener.
+- Cotation automatique gravité × fréquence, matrice de criticité, plan d'actions
+  avec pilote, délai, coût et statut.
+- Photos et vidéos : sur chaque risque, les boutons « Photo » et « Vidéo »
+  permettent de photographier la situation ou de filmer le poste. Sur téléphone,
+  l'appareil photo s'ouvre directement. Les fichiers restent sur l'appareil et
+  sont repris dans le document imprimé (photos en vignettes, vidéos signalées).
+
+MISE EN LIGNE
+1. Déposer le contenu de ce dossier sur un hébergement statique gratuit
+   (GitHub Pages, Cloudflare Pages, Netlify).
+2. Ouvrir l'adresse obtenue sur le téléphone.
+3. Menu du navigateur : « Ajouter à l'écran d'accueil ». L'application s'ouvre
+   ensuite comme une application, et fonctionne hors ligne.
+
+UTILISATION
+- « Créer un dossier » : nom de l'entreprise, secteur, effectif. Les unités de
+  travail et les risques se remplissent automatiquement.
+- Onglet « Unités & risques » : ajuster, coter, ajouter une photo ou une vidéo,
+  ajouter des risques depuis la bibliothèque.
+- Onglet « Plan d'actions » : actions classées par criticité.
+- Onglet « Document » : « Imprimer / PDF » produit le document complet.
+- « Enregistrer une mise à jour » incrémente la version et garde l'historique.
+
+POINTS DE VIGILANCE
+- Les photos et vidéos sont stockées dans le navigateur de l'appareil, pas sur un
+  serveur. Une sauvegarde .json conserve la trame du dossier, pas les fichiers
+  audiovisuels : pour les garder, les exporter depuis le téléphone si besoin.
+- Navigateur recommandé : Chrome, Edge ou Safari récent.
+- Outil de rédaction : le document doit être relu et validé par l'employeur, et
+  mis à jour au moins une fois par an.
+
+Conserver le document 40 ans et le tenir à disposition des salariés.
