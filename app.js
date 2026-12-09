@@ -43,6 +43,12 @@ function newDossier(meta){
       exist: r.exist || '', act: r.act || '', resp:'', delai:'', cout:'', statut:'À faire'
     }))
   }));
+  if(sec && meta.fams && meta.fams.length){
+    d.units = d.units.map(function(u){
+      u.risques = u.risques.filter(function(r){ return meta.fams.indexOf(r.fam)>=0; });
+      return u;
+    }).filter(function(u){ return u.risques.length; });
+  }
   state.dossiers.unshift(d); state.activeId = d.id; state.tab = 'entreprise';
   save(); render();
 }
@@ -69,7 +75,7 @@ function barreDossier(d){
 function vueAccueil(){
   let h = '<section class="hero"><h1>Le document unique, sans prise de tête</h1>'+
     '<p>Choisissez le secteur, l\'application préremplit les risques, les cotations et les actions de prévention. Vous ajustez, vous imprimez, le DUERP est prêt.</p>'+
-    '<button class="btn primary" data-act="new-dossier">Créer un dossier</button></section>';
+    '<button class="btn primary" data-act="new-dossier">Créer un dossier</button></section>'+stepsHTML();
   if(!state.dossiers.length){
     h += '<section class="empty"><h2>Aucun dossier pour l\'instant</h2><p>Un dossier = une entreprise. Vous pouvez en créer autant que vous voulez.</p></section>';
   } else {
@@ -137,10 +143,10 @@ function vueUnites(d){
         '<span class="chip '+n.c+'">'+c+' · '+n.l+'</span>'+
         '<button class="iconbtn del" data-act="del-risk" data-uid="'+u.id+'" data-rid="'+r.id+'" aria-label="Supprimer">✕</button></header>'+
         '<label class="field"><span>Situation d\'exposition</span><textarea rows="2" data-unit="'+u.id+'" data-rid="'+r.id+'" data-rkey="sit">'+esc(r.sit)+'</textarea></label>'+
-        '<div class="grid4">'+
+        '<div class="grid2">'+
           '<label class="field"><span>Gravité</span><select data-unit="'+u.id+'" data-rid="'+r.id+'" data-rkey="g">'+[1,2,3,4].map(v=>'<option value="'+v+'" '+(Number(r.g)===v?'selected':'')+'>'+G_LAB[v]+'</option>').join('')+'</select></label>'+
           '<label class="field"><span>Fréquence</span><select data-unit="'+u.id+'" data-rid="'+r.id+'" data-rkey="f">'+[1,2,3,4].map(v=>'<option value="'+v+'" '+(Number(r.f)===v?'selected':'')+'>'+F_LAB[v]+'</option>').join('')+'</select></label>'+
-          '<label class="field"><span>Population exposée</span><input data-unit="'+u.id+'" data-rid="'+r.id+'" data-rkey="pop" value="'+esc(r.pop)+'" placeholder="Tous, mécaniciens…"></label>'+
+          '</div><details class="more"><summary>Population, suivi, pilote et coût</summary><div class="grid2"><label class="field"><span>Population exposée</span><input data-unit="'+u.id+'" data-rid="'+r.id+'" data-rkey="pop" value="'+esc(r.pop)+'" placeholder="Tous, mécaniciens…"></label>'+
           '<label class="field"><span>Statut</span><select data-unit="'+u.id+'" data-rid="'+r.id+'" data-rkey="statut">'+STATUTS.map(s=>'<option '+(r.statut===s?'selected':'')+'>'+s+'</option>').join('')+'</select></label>'+
         '</div>'+
         '<label class="field"><span>Mesures de prévention existantes</span><textarea rows="2" data-unit="'+u.id+'" data-rid="'+r.id+'" data-rkey="exist">'+esc(r.exist)+'</textarea></label>'+
@@ -149,7 +155,7 @@ function vueUnites(d){
           '<label class="field"><span>Pilote</span><input data-unit="'+u.id+'" data-rid="'+r.id+'" data-rkey="resp" value="'+esc(r.resp)+'" placeholder="Nom"></label>'+
           '<label class="field"><span>Délai</span><input type="date" data-unit="'+u.id+'" data-rid="'+r.id+'" data-rkey="delai" value="'+esc(r.delai)+'"></label>'+
           '<label class="field"><span>Coût estimé</span><input data-unit="'+u.id+'" data-rid="'+r.id+'" data-rkey="cout" value="'+esc(r.cout)+'" placeholder="€ ou h interne"></label>'+
-        '</div>'+mediaBlock(u,r)+'</article>';
+        '</div></details>'+mediaBlock(u,r)+'</article>';
     }).join('');
     return '<section class="unit"><header class="unithead">'+
       '<input class="uname" data-unit="'+u.id+'" data-ukey="nom" value="'+esc(u.nom)+'" aria-label="Nom de l\'unité">'+
@@ -245,7 +251,9 @@ function vueDocument(d){
 /* ---------- modales ---------- */
 function renderModal(){
   modalEl.className='modal';
-  if(state.modal.type==='new'){
+  if(state.modal.type==='new'){ renderNewSheet(); return; }
+  if(state.modal.type==='familles'){ renderFamSheet(); return; }
+  if(state.modal.type==='__old'){
     const opts = SECTEURS.map(s=>'<option value="'+s.id+'">'+esc(s.nom)+'</option>').join('');
     modalEl.innerHTML = '<div class="sheet"><h3>Nouveau dossier</h3>'+
       '<label class="field"><span>Nom de l\'entreprise</span><input id="m-nom" placeholder="Garage Martin"></label>'+
@@ -261,7 +269,7 @@ function renderModal(){
     RISQUES_COMMUNS.forEach(r=>{ const k=r.fam+'|'+r.sit; if(!seen[k]){seen[k]=1; items.push(r);} });
     modalEl.innerHTML = '<div class="sheet"><h3>Bibliothèque de risques</h3>'+
       '<label class="field"><span>Ajouter à l\'unité</span><select id="m-unit">'+d.units.map(x=>'<option value="'+x.id+'" '+(x.id===u.id?'selected':'')+'>'+esc(x.nom)+'</option>').join('')+'</select></label>'+
-      '<div class="lib">'+items.map((r,i)=>'<label class="libitem"><input type="checkbox" class="libchk" value="'+i+'"><span><strong>'+esc(r.fam)+'</strong><br><small>'+esc(r.sit)+'</small></span></label>').join('')+'</div>'+
+      '<div class="lib">'+libGroups(items)+'</div>'+
       '<div class="actions-row"><button class="btn primary" data-act="lib-add">Ajouter la sélection</button><button class="btn ghost" data-act="close-modal">Fermer</button></div></div>';
     window.__lib = items;
   }
@@ -276,6 +284,34 @@ document.addEventListener('click', function(e){
   const d = dossier();
   if(act==='new-dossier'){ state.modal={type:'new'}; renderModal(); return; }
   if(act==='close-modal'){ closeModal(); return; }
+  if(act==='next'){
+    const nom=(document.getElementById('m-nom').value||'').trim();
+    if(!nom){ document.getElementById('m-nom').focus(); return; }
+    state.modal={type:'new', step:2, nom:nom, secteur:document.getElementById('m-sec').value, effectif:(document.getElementById('m-eff').value||'').trim()};
+    renderModal(); return;
+  }
+  if(act==='back-step'){
+    state.modal={type:'new', step:1, nom:state.modal.nom||'', secteur:state.modal.secteur||'', effectif:state.modal.effectif||''};
+    renderModal(); return;
+  }
+  if(act==='fam-toggle'){
+    const on=el.dataset.on==='1';
+    Array.prototype.forEach.call(modalEl.querySelectorAll('.famchk'),function(c){ c.checked=on; });
+    return;
+  }
+  if(act==='fam-apply'){
+    const fams=Array.prototype.slice.call(modalEl.querySelectorAll('.famchk')).filter(function(c){return c.checked;}).map(function(c){return c.value;});
+    if(!fams.length){ alert('Cochez au moins un type de risque.'); return; }
+    const sec=SECTEURS.find(function(s){return s.id===d.secteur;});
+    mergeFams(d, sec, fams);
+    closeModal(); save(); state.tab='unites'; render(); return;
+  }
+  if(act==='create' && state.modal && state.modal.type==='new'){
+    const fams=Array.prototype.slice.call(modalEl.querySelectorAll('.famchk')).filter(function(c){return c.checked;}).map(function(c){return c.value;});
+    if(!fams.length){ alert('Cochez au moins un type de risque.'); return; }
+    newDossier({nom:state.modal.nom, secteur:state.modal.secteur, effectif:state.modal.effectif, fams:fams});
+    closeModal(); state.tab='unites'; render(); return;
+  }
   if(act==='create'){
     const nom = document.getElementById('m-nom').value.trim();
     if(!nom){ document.getElementById('m-nom').focus(); return; }
@@ -295,6 +331,11 @@ document.addEventListener('click', function(e){
   if(act==='back'){ state.activeId=null; save(); render(); return; }
   if(act==='tab'){ state.tab=el.dataset.tab; render(); return; }
   if(!d) return;
+  if(act==='load-sector'){
+    const sc=SECTEURS.find(function(s){return s.id===d.secteur;});
+    if(!sc){ alert('Choisissez d\'abord un secteur.'); return; }
+    state.modal={type:'familles'}; renderModal(); return;
+  }
   if(act==='load-sector'){
     const sec=SECTEURS.find(s=>s.id===d.secteur);
     if(!sec){ alert('Choisissez d\'abord un secteur.'); return; }
@@ -577,4 +618,85 @@ function openViewer(mid){
       const media=v.querySelector('video, img'); if(media) media.src=url;
     });
   }
+}
+
+
+/* ---------- parcours guidé ---------- */
+function stepsHTML(){
+  return '<section class="steps">'+
+    '<div><b>1</b><span>Choisissez le secteur</span></div>'+
+    '<div><b>2</b><span>Cochez les types de risques</span></div>'+
+    '<div><b>3</b><span>Ajustez la cotation et ajoutez photos ou vidéos</span></div>'+
+    '<div><b>4</b><span>Imprimez le document</span></div></section>';
+}
+function famStats(sec){
+  const counts={};
+  if(sec){ sec.units.forEach(function(u){ u.risques.forEach(function(r){ counts[r.fam]=(counts[r.fam]||0)+1; }); }); }
+  RISQUES_COMMUNS.forEach(function(r){ counts[r.fam]=(counts[r.fam]||0)+1; });
+  return Object.keys(counts).map(function(k){ return {fam:k, n:counts[k]}; }).sort(function(a,b){ return b.n-a.n || a.fam.localeCompare(b.fam); });
+}
+function famListHTML(selected){
+  return famStats(selected).map(function(f){
+    return '<label class="famitem"><input type="checkbox" class="famchk" value="'+esc(f.fam)+'" checked><span>'+esc(f.fam)+'</span><small>'+f.n+' risque'+(f.n>1?'s':'')+'</small></label>';
+  }).join('');
+}
+function renderNewSheet(){
+  const m=state.modal||{};
+  if(m.step!==2){
+    const opts=SECTEURS.map(function(s){ return '<option value="'+s.id+'" '+(m.secteur===s.id?'selected':'')+'>'+esc(s.nom)+'</option>'; }).join('');
+    modalEl.innerHTML='<div class="sheet"><h3>Nouveau dossier</h3>'+
+      '<p class="hint">Étape 1 sur 2 — l\'entreprise.</p>'+
+      '<label class="field"><span>Nom de l\'entreprise</span><input id="m-nom" placeholder="Garage Martin" value="'+esc(m.nom||'')+'"></label>'+
+      '<label class="field"><span>Secteur d\'activité</span><select id="m-sec">'+opts+'</select></label>'+
+      '<label class="field"><span>Effectif</span><input id="m-eff" placeholder="6 salariés" value="'+esc(m.effectif||'')+'"></label>'+
+      '<div class="actions-row"><button class="btn primary" data-act="next">Suivant</button><button class="btn ghost" data-act="close-modal">Annuler</button></div></div>';
+    return;
+  }
+  const sec=SECTEURS.find(function(s){ return s.id===m.secteur; });
+  modalEl.innerHTML='<div class="sheet"><h3>Types de risques</h3>'+
+    '<p class="hint">Étape 2 sur 2 — cochez les familles à préremplir pour '+esc(m.nom||'votre entreprise')+'. Tout est coché par défaut ; décochez ce qui ne concerne pas l\'activité.</p>'+
+    '<div class="famlist">'+famListHTML(sec)+'</div>'+
+    '<div class="actions-row"><button class="btn tiny" data-act="fam-toggle" data-on="1">Tout cocher</button><button class="btn tiny" data-act="fam-toggle" data-on="0">Tout décocher</button></div>'+
+    '<div class="actions-row"><button class="btn primary" data-act="create">Créer le dossier</button><button class="btn ghost" data-act="back-step">Retour</button></div></div>';
+}
+function renderFamSheet(){
+  const d=dossier(); if(!d) return;
+  const sec=SECTEURS.find(function(s){ return s.id===d.secteur; });
+  if(!sec){ closeModal(); alert('Choisissez d\'abord un secteur.'); return; }
+  modalEl.innerHTML='<div class="sheet"><h3>Ajouter des risques</h3>'+
+    '<p class="hint">Cochez les familles à ajouter au dossier depuis la bibliothèque du secteur « '+esc(sec.nom)+' ». Les doublons sont ignorés.</p>'+
+    '<div class="famlist">'+famListHTML(sec)+'</div>'+
+    '<div class="actions-row"><button class="btn tiny" data-act="fam-toggle" data-on="1">Tout cocher</button><button class="btn tiny" data-act="fam-toggle" data-on="0">Tout décocher</button></div>'+
+    '<div class="actions-row"><button class="btn primary" data-act="fam-apply">Ajouter la sélection</button><button class="btn ghost" data-act="close-modal">Fermer</button></div></div>';
+}
+function mergeFams(d, sec, fams){
+  if(!sec || !fams || !fams.length) return 0;
+  let added=0;
+  sec.units.forEach(function(su){
+    const sel=su.risques.filter(function(r){ return fams.indexOf(r.fam)>=0; });
+    if(!sel.length) return;
+    let u=d.units.find(function(x){ return x.nom===su.nom; });
+    if(!u){ u={id:uid(), nom:su.nom, desc:su.desc||'', effectif:'', risques:[]}; d.units.push(u); }
+    sel.forEach(function(r){
+      const deja=u.risques.some(function(x){ return x.fam===r.fam && x.sit===r.sit; });
+      if(deja) return;
+      u.risques.push({id:uid(), fam:r.fam, sit:r.sit, pop:'', g:r.g, f:r.f, exist:r.exist, act:r.act, resp:'', delai:'', cout:'', statut:'À faire'});
+      added++;
+    });
+  });
+  return added;
+}
+function libGroups(items){
+  const order=[], groups={};
+  items.forEach(function(r,i){
+    if(!groups[r.fam]){ groups[r.fam]=[]; order.push(r.fam); }
+    groups[r.fam].push([i,r]);
+  });
+  return order.map(function(fam){
+    return '<div class="libgroup"><h4>'+esc(fam)+'</h4>'+
+      groups[fam].map(function(pair){
+        const i=pair[0], r=pair[1];
+        return '<label class="libitem"><input type="checkbox" class="libchk" value="'+i+'"><span><strong>'+esc(r.fam)+'</strong><br><small>'+esc(r.sit)+'</small></span></label>';
+      }).join('')+'</div>';
+  }).join('');
 }
